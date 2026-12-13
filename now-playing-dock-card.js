@@ -6,7 +6,7 @@
  * towards the screen edge, has a quick panel for volume / speakers / seeking
  * and a visual editor.
  */
-const MPC_VERSION = "1.0.0";
+const MPC_VERSION = "1.0.1";
 
 const MPC_DEFAULTS = {
   entities: [],
@@ -233,6 +233,7 @@ class NowPlayingDockCard extends HTMLElement {
     clearTimeout(this._autoTimer);
     clearTimeout(this._hideTimer);
     clearTimeout(this._graceTimer);
+    this._unshield();
     if (this._ro) this._ro.disconnect();
     if (this._areaRo) this._areaRo.disconnect();
     this._areaEl = null;
@@ -396,6 +397,8 @@ class NowPlayingDockCard extends HTMLElement {
       if (!start || e.target.closest("button")) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       const s = start; start = null;
+      // the dock may change size/position now: don't let this tap reach the card underneath
+      this._swallowTap();
       if (held) return;
       // swipe
       if (this._config.swipe && this._config.collapsible && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - s.t < 700) {
@@ -409,6 +412,11 @@ class NowPlayingDockCard extends HTMLElement {
       this._runAction(onArt ? this._config.art_tap_action : this._config.tap_action);
     });
     pill.addEventListener("contextmenu", (e) => e.preventDefault());
+    // touch: cancelling touchend stops the browser's follow-up click, which would otherwise
+    // land on whatever is under the finger after the dock collapsed or moved
+    pill.addEventListener("touchend", (e) => {
+      if (this._swallowTouch && e.cancelable && !e.target.closest("button")) e.preventDefault();
+    }, { passive: false });
 
     // panel
     const vol = $(".vol");
@@ -461,6 +469,31 @@ class NowPlayingDockCard extends HTMLElement {
     });
     this._$(".art-img").addEventListener("load", () => this._onArtLoad());
     this._$(".art-img").addEventListener("error", () => { this._$(".art").classList.remove("has-img"); });
+  }
+
+  /* Swallow the click/mouse events that follow a handled tap, but only outside the card
+     (in case a browser still sends them after the layout changed). */
+  _swallowTap() {
+    this._swallowTouch = true;
+    clearTimeout(this._shieldTimer);
+    if (!this._shield) {
+      this._shield = (ev) => {
+        if (ev.composedPath().includes(this)) return;
+        ev.stopImmediatePropagation();
+        if (ev.cancelable) ev.preventDefault();
+      };
+      ["click", "mousedown", "mouseup"].forEach((t) => window.addEventListener(t, this._shield, true));
+    }
+    this._shieldTimer = setTimeout(() => this._unshield(), 400);
+  }
+
+  _unshield() {
+    clearTimeout(this._shieldTimer);
+    if (this._shield) {
+      ["click", "mousedown", "mouseup"].forEach((t) => window.removeEventListener(t, this._shield, true));
+      this._shield = null;
+    }
+    this._swallowTouch = false;
   }
 
   _runAction(action) {
