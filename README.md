@@ -1,12 +1,6 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/TillitschScHocK/now-playing-dock-card/main/docs/images/hero.png" alt="Now Playing Dock Card" width="100%">
+  <img src="https://raw.githubusercontent.com/TillitschScHocK/now-playing-dock-card/main/docs/images/social-preview.png" alt="Now Playing Dock Card" width="100%">
 </p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/TillitschScHocK/now-playing-dock-card/main/docs/images/icon.png" alt="Now Playing Dock Card icon" width="120">
-</p>
-
-<h1 align="center">Now Playing Dock Card</h1>
 
 <p align="center">
   <b>A minimal floating "now playing" dock for Home Assistant.</b><br>
