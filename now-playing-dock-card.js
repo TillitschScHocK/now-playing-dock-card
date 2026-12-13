@@ -660,7 +660,22 @@ class NowPlayingDockCard extends HTMLElement {
     }
     root.style.setProperty("--mp-l", `${l}px`);
     root.style.setProperty("--mp-r", `${r}px`);
-    root.style.setProperty("--mp-aw", `${vw - l - r}px`);
+    const aw = vw - l - r;
+    root.style.setProperty("--mp-aw", `${aw}px`);
+    // exact pixel position for the current state (expanded or collapsed)
+    const c = this._config;
+    const ox = Number(c.offset_x) || 0;
+    const w = Math.max(120, Math.min(Number(c.width) || 340, aw - 2 * ox));
+    const horiz = (c.position || "").split("-")[1] || "center";
+    let x;
+    if (this._collapsed && c.collapsible && !this._editing) {
+      const bubble = c.collapse_style === "edge" ? 58 : 64;
+      x = this._direction() === "left" ? l + ox : l + aw - ox - bubble;
+    } else {
+      x = horiz === "left" ? l + ox : horiz === "right" ? l + aw - ox - w : l + (aw - w) / 2;
+    }
+    root.style.setProperty("--mp-w", `${w}px`);
+    root.style.setProperty("--mp-x", `${Math.round(x)}px`);
   }
 
   _update() {
@@ -925,15 +940,16 @@ NowPlayingDockCard.styles = `
     transition: opacity .35s ease, transform .45s var(--mp-ease), filter .35s ease;
   }
   .root.floating {
+    transition: opacity .35s ease, left .45s var(--mp-ease), width .45s var(--mp-ease), filter .35s ease;
     position: fixed;
     z-index: var(--mp-z, 4);
-    width: min(var(--mp-width), calc(var(--mp-aw, 100vw) - 2 * var(--mp-ox)));
+    width: var(--mp-w, min(var(--mp-width), calc(100vw - 2 * var(--mp-ox))));
+    left: var(--mp-x, var(--mp-ox));
   }
   .root.floating.v-bottom { bottom: calc(var(--mp-oy) + env(safe-area-inset-bottom, 0px)); }
   .root.floating.v-top { top: calc(var(--mp-oy) + var(--header-height, 0px) + env(safe-area-inset-top, 0px)); }
-  .root.floating.h-left { left: calc(var(--mp-l, 0px) + var(--mp-ox)); }
-  .root.floating.h-right { right: calc(var(--mp-r, 0px) + var(--mp-ox)); }
-  .root.floating.h-center { left: calc(var(--mp-l, 0px) + var(--mp-aw, 100vw) / 2); transform: translateX(-50%); }
+  /* horizontal position: --mp-x / --mp-w are computed in px (see _measureArea), so moving and
+     resizing animate on a straight line without percentage-based jumps */
 
   .root.inline { max-width: var(--mp-width); margin: 0 auto; }
   .root.inline.editing { max-width: none; }
@@ -966,6 +982,7 @@ NowPlayingDockCard.styles = `
     touch-action: pan-y;
     cursor: pointer;
     transition: width .45s var(--mp-ease), padding .45s var(--mp-ease), border-radius .45s var(--mp-ease),
+                grid-template-columns .45s var(--mp-ease), column-gap .45s var(--mp-ease),
                 transform .4s var(--mp-ease), background .6s ease, box-shadow .4s ease;
   }
   .bg-solid .pill { background: rgb(var(--mp-bg-rgb)); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1078,7 +1095,7 @@ NowPlayingDockCard.styles = `
   /* --- collapsed (bubble) ---------------------------------------- */
   .root.collapsed { width: var(--mp-bubble); }
   .root.collapsed .pill {
-    width: var(--mp-bubble); min-height: var(--mp-bubble); height: var(--mp-bubble);
+    width: 100%; min-height: var(--mp-bubble); height: var(--mp-bubble);
     padding: 8px; border-radius: var(--mp-br, 50%); column-gap: 0;
     grid-template-columns: 48px 0 0 0;
   }
@@ -1092,10 +1109,6 @@ NowPlayingDockCard.styles = `
   @keyframes mpSpin { to { transform: rotate(360deg); } }
 
   /* center position slides its bubble to an edge */
-  .root.floating.h-center.collapsed.dir-right { transform: translateX(calc(var(--mp-aw, 100vw) / 2 - var(--mp-ox) - 100%)); }
-  .root.floating.h-center.collapsed.dir-left { transform: translateX(calc(var(--mp-aw, 100vw) / -2 + var(--mp-ox))); }
-  .root.floating.h-left.collapsed.dir-right { transform: translateX(calc(var(--mp-aw, 100vw) - 2 * var(--mp-ox) - 100%)); }
-  .root.floating.h-right.collapsed.dir-left { transform: translateX(calc(-1 * var(--mp-aw, 100vw) + 2 * var(--mp-ox) + 100%)); }
 
   /* edge style: bubble docks flush against the screen edge */
   .root.floating.cstyle-edge.collapsed { --mp-bubble: 58px; }
