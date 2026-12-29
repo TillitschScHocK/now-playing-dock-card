@@ -7,7 +7,7 @@
  * and a visual editor. With Music Assistant speakers the panel can also search,
  * start music, show the queue and move the music to another room.
  */
-const MPC_VERSION = "1.1.0";
+const MPC_VERSION = "1.1.1";
 
 const MPC_DEFAULTS = {
   entities: [],
@@ -59,6 +59,7 @@ const MPC_DEFAULTS = {
   ma_search: true,
   ma_search_button: true,
   ma_quick: true,
+  ma_tabs: ["playlists", "favorites", "recent"],
   ma_queue: true,
 };
 
@@ -133,6 +134,7 @@ const MPC_I18N_MA = {
     m_no_results: "Keine Treffer für „{q}“", m_nothing_here: "Hier ist noch nichts", m_error: "Das hat nicht geklappt.",
     m_retry: "Nochmal", m_unreachable: "{name} ist nicht erreichbar.", m_favorite: "Zu Favoriten", m_is_favorite: "Ist ein Favorit",
     m_choose: "Lautsprecher wählen",
+    m_shuffle: "Zufällig abspielen", m_back: "Zurück",
     m_move: "Musik hierher mitnehmen", m_more: "Mehr", m_close: "Suche schließen",
   },
   en: {
@@ -145,6 +147,7 @@ const MPC_I18N_MA = {
     m_no_results: "No results for “{q}”", m_nothing_here: "Nothing here yet", m_error: "That didn't work.",
     m_retry: "Try again", m_unreachable: "{name} can't be reached.", m_favorite: "Add to favorites", m_is_favorite: "Is a favorite",
     m_choose: "Choose speaker",
+    m_shuffle: "Shuffle play", m_back: "Back",
     m_move: "Move music here", m_more: "More", m_close: "Close search",
   },
   fr: {
@@ -157,6 +160,7 @@ const MPC_I18N_MA = {
     m_no_results: "Aucun résultat pour « {q} »", m_nothing_here: "Rien ici pour l'instant", m_error: "Cela n'a pas fonctionné.",
     m_retry: "Réessayer", m_unreachable: "{name} est injoignable.", m_favorite: "Ajouter aux favoris", m_is_favorite: "Est un favori",
     m_choose: "Choisir l'enceinte",
+    m_shuffle: "Lecture aléatoire", m_back: "Retour",
     m_move: "Déplacer la musique ici", m_more: "Plus", m_close: "Fermer la recherche",
   },
   es: {
@@ -169,6 +173,7 @@ const MPC_I18N_MA = {
     m_no_results: "Sin resultados para «{q}»", m_nothing_here: "Aún no hay nada aquí", m_error: "No ha funcionado.",
     m_retry: "Reintentar", m_unreachable: "{name} no está disponible.", m_favorite: "Añadir a favoritos", m_is_favorite: "Es favorito",
     m_choose: "Elegir altavoz",
+    m_shuffle: "Reproducción aleatoria", m_back: "Atrás",
     m_move: "Mover la música aquí", m_more: "Más", m_close: "Cerrar búsqueda",
   },
   it: {
@@ -181,6 +186,7 @@ const MPC_I18N_MA = {
     m_no_results: "Nessun risultato per “{q}”", m_nothing_here: "Ancora niente qui", m_error: "Non ha funzionato.",
     m_retry: "Riprova", m_unreachable: "{name} non è raggiungibile.", m_favorite: "Aggiungi ai preferiti", m_is_favorite: "È un preferito",
     m_choose: "Scegli altoparlante",
+    m_shuffle: "Riproduzione casuale", m_back: "Indietro",
     m_move: "Sposta la musica qui", m_more: "Altro", m_close: "Chiudi ricerca",
   },
   nl: {
@@ -193,6 +199,7 @@ const MPC_I18N_MA = {
     m_no_results: "Geen resultaten voor ‘{q}’", m_nothing_here: "Hier is nog niets", m_error: "Dat is niet gelukt.",
     m_retry: "Opnieuw", m_unreachable: "{name} is niet bereikbaar.", m_favorite: "Aan favorieten toevoegen", m_is_favorite: "Is een favoriet",
     m_choose: "Speaker kiezen",
+    m_shuffle: "Willekeurig afspelen", m_back: "Terug",
     m_move: "Muziek hierheen verplaatsen", m_more: "Meer", m_close: "Zoeken sluiten",
   },
   pl: {
@@ -205,6 +212,7 @@ const MPC_I18N_MA = {
     m_no_results: "Brak wyników dla „{q}”", m_nothing_here: "Jeszcze nic tu nie ma", m_error: "Nie udało się.",
     m_retry: "Ponów", m_unreachable: "{name} jest nieosiągalny.", m_favorite: "Dodaj do ulubionych", m_is_favorite: "Jest w ulubionych",
     m_choose: "Wybierz głośnik",
+    m_shuffle: "Odtwarzaj losowo", m_back: "Wstecz",
     m_move: "Przenieś muzykę tutaj", m_more: "Więcej", m_close: "Zamknij wyszukiwanie",
   },
 };
@@ -438,6 +446,7 @@ class NowPlayingDockCard extends HTMLElement {
     const c = this._config;
     if (this._built === false && this._ma) this._maKeyboardOff();
     this._panelOpen = false;
+    this._collapseLater = false;
     this._maReset();
     const prevBtn = `<button class="ctl prev" aria-label="previous">${svg(ICONS.prev, 18)}</button>`;
     const nextBtn = `<button class="ctl next" aria-label="next">${svg(ICONS.next, 18)}</button>`;
@@ -601,6 +610,7 @@ class NowPlayingDockCard extends HTMLElement {
       this._pinned = this._pinned === id ? null : id;
       this._haptic("selection");
       this._update();
+      this._collapseLater = false; // another speaker was picked, nothing was paused
     });
     this._$(".art-img").addEventListener("load", () => this._onArtLoad());
     this._$(".art-img").addEventListener("error", () => { this._$(".art").classList.remove("has-img"); });
@@ -695,6 +705,7 @@ class NowPlayingDockCard extends HTMLElement {
     if (!v && this._ma.on) this._maSearch(false);
     if (!v) { this._ma.queueOpen = false; this._ma.info = null; this._updateMa(); }
     if (this._maIdle) this._applyLayout();
+    if (!v && this._collapseLater) { this._collapseLater = false; if (!this._ma.load) this._setCollapsed(true); }
     if (v) { clearTimeout(this._autoTimer); this._updatePanel(); this._tickProgress(); } else this._kickAutoCollapse();
   }
 
@@ -860,7 +871,11 @@ class NowPlayingDockCard extends HTMLElement {
     }
 
     // collapse on pause
-    if (c.collapse_on_pause && c.collapsible && s && this._prevPlaying === true && !playing && !this._collapsed && !this._ma.on && !load) this._setCollapsed(true);
+    if (playing) this._collapseLater = false;
+    if (c.collapse_on_pause && c.collapsible && s && this._prevPlaying === true && !playing && !this._collapsed && !load) {
+      if (this._panelOpen) this._collapseLater = true; // never close the panel under the finger
+      else this._setCollapsed(true);
+    }
     if (c.collapse_on_pause && c.collapsible && s && this._prevPlaying === false && playing && this._collapsed) this._setCollapsed(false);
     this._prevPlaying = s ? playing : this._prevPlaying;
 
@@ -1089,6 +1104,9 @@ class NowPlayingDockCard extends HTMLElement {
 
   _maCan(what) { return this._config[`ma_${what}`] !== false && !!this._maTarget(); }
 
+  /* a shown speaker that can't play from Music Assistant gets no search; a running search is never cut off */
+  _maSearchable() { return this._maCan("search") && (this._ma.on || !this._current || this._isMa(this._current)); }
+
   _isCollapsed() {
     if (!this._config.collapsible || this._editing) return false;
     return this._maIdle ? !this._panelOpen && !this._ma.load : this._collapsed;
@@ -1120,7 +1138,7 @@ class NowPlayingDockCard extends HTMLElement {
   _maReset() {
     const m = this._ma;
     if (m) { clearTimeout(m.typing); clearTimeout(m.refresh); clearTimeout(m.noteTimer); if (m.load) clearTimeout(m.load.timer); }
-    this._ma = { on: false, target: null, q: "", done: null, tab: "playlists", seq: 0, items: [], open: -1, queueOpen: false, queueSeq: 0, load: null, note: null, fav: null, info: null };
+    this._ma = { on: false, target: null, q: "", done: null, tab: null, seq: 0, items: [], open: -1, artist: null, shown: null, queueOpen: false, queueSeq: 0, load: null, note: null, fav: null, info: null };
     this._maLibs = {};
     this._maEntries = this._maEntries || {};
   }
@@ -1155,15 +1173,18 @@ class NowPlayingDockCard extends HTMLElement {
       if (pick) { this._maPick(pick.dataset.player); return; }
       if (e.target.closest("button.ma-target")) { this._maChooser(!this._$(".ma-pick")); return; }
       if (tab) { this._ma.tab = tab.dataset.tab; this._haptic("selection"); this._maShow(); return; }
+      if (e.target.closest(".ma-back")) { this._maBack(); return; }
+      if (e.target.closest(".ma-shuffle")) { this._maPlay(this._ma.artist, "shuffle"); return; }
       const i = act ? Number(act.parentNode.dataset.i) : row ? Number(row.dataset.i) : -1;
       const item = this._ma.items[i];
       if (!item) return;
       if (act) { this._maPlay(item, act.dataset.act); this._maOpenRow(-1); } else if (e.target.closest(".ma-more")) this._maOpenRow(this._ma.open === i ? -1 : i);
+      else if (item.media_type === "artist") this._maArtist(item);
       else this._maPlay(item, "now");
     };
     view.addEventListener("click", hit);
     view.addEventListener("keydown", (e) => {
-      if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("chip")) { e.preventDefault(); hit(e); }
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches(".chip[data-i]")) { e.preventDefault(); hit(e); }
     });
     // broken or blocked covers: drop the image, the note icon is underneath
     [view, $(".ma-queue")].forEach((el) => el.addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.remove(); }, true));
@@ -1171,7 +1192,7 @@ class NowPlayingDockCard extends HTMLElement {
 
   /* ---- search mode ---- */
   _openSearch() {
-    if (!this._maCan("search")) return;
+    if (!this._maSearchable()) return;
     if (this._collapsed) this._setCollapsed(false);
     this._setPanel(true);
     this._haptic("selection");
@@ -1194,7 +1215,7 @@ class NowPlayingDockCard extends HTMLElement {
       return;
     }
     clearTimeout(m.typing);
-    m.seq++; m.target = null; m.q = ""; m.done = null; m.items = []; m.open = -1;
+    m.seq++; m.target = null; m.q = ""; m.done = null; m.items = []; m.open = -1; m.artist = null; m.shown = null;
     input.value = "";
     input.blur();
     this._$(".ma-view").innerHTML = "";
@@ -1232,6 +1253,7 @@ class NowPlayingDockCard extends HTMLElement {
     const m = this._ma;
     const q = this._$(".ma-input").value.trim();
     if (q === m.q && delay) return;
+    if (m.artist) { m.artist = null; m.done = null; }
     m.q = q;
     clearTimeout(m.typing);
     m.seq++; // whatever is still on its way is outdated now
@@ -1243,26 +1265,34 @@ class NowPlayingDockCard extends HTMLElement {
 
   /* shows what belongs to the current input: search results or the quick access lists */
   async _maShow() {
-    const m = this._ma, seq = ++m.seq, target = this._maTarget();
+    const m = this._ma, seq = ++m.seq, target = this._maTarget(), artist = m.artist;
+    const page = artist ? this._maArtistHead(artist) : "";
     const busy = (v) => this._$(".ma-search").classList.toggle("busy", v);
     if (!m.on) return;
     clearTimeout(m.typing);
     if (!target || !this._maReady(target)) {
       busy(false);
-      this._maMsg(this._tf("m_unreachable", { name: this._name(target) || "Music Assistant" }), true, target ? this._maHead("") : "");
+      this._maMsg(this._tf("m_unreachable", { name: this._name(target) || "Music Assistant" }), true, page || (target ? this._maHead("") : ""));
       return;
     }
-    const q = m.q, searching = q.length >= 2;
-    if (!searching && this._config.ma_quick === false) { busy(false); this._maRender([]); return; }
-    const tabs = searching ? "" : this._maTabs();
+    const q = m.q, searching = !artist && q.length >= 2;
+    const lists = this._maLists();
+    if (!lists.includes(m.tab)) m.tab = lists[0];
+    if (!searching && !artist && !lists.length) { busy(false); this._maRender([]); return; }
+    const tabs = searching ? "" : page || this._maTabs();
     const head = searching ? this._maHead("") : tabs;
-    if (!searching && !this._maLibs[m.tab]) this._maRender([], tabs);
+    if (artist || (!searching && !this._maLibs[m.tab])) this._maRender([], tabs);
     busy(true);
     try {
       const entry = await this._maEntry(target);
       if (seq !== m.seq) return;
       let groups;
-      if (searching) {
+      if (artist) {
+        // there is no request for "top songs"; a track search by artist lists the well-known ones first
+        const r = await this._maAsk("search", { config_entry_id: entry, name: "", artist: cleanText(artist.name), media_type: ["track"], limit: 25 });
+        const same = (a) => a && (a.uri === artist.uri || cleanText(a.name).toLowerCase() === cleanText(artist.name).toLowerCase());
+        groups = [[this._t("m_tracks"), (r.tracks || []).filter((x) => x && (x.artists || []).some(same))]];
+      } else if (searching) {
         const r = await this._maAsk("search", { config_entry_id: entry, name: q, media_type: ["track", "playlist", "album", "artist", "radio"], limit: 5 });
         groups = ["tracks", "playlists", "albums", "artists", "radio"].map((k) => [this._t(`m_${k}`), r[k] || []]);
       } else {
@@ -1273,7 +1303,7 @@ class NowPlayingDockCard extends HTMLElement {
       }
       if (seq !== m.seq) return; // a newer search is running, this answer is late
       busy(false);
-      m.done = searching ? q : null;
+      if (!artist) m.done = searching ? q : null;
       groups = groups.map(([label, items]) => [label, items.filter((x) => x && x.uri && x.name)]).filter(([, items]) => items.length);
       if (groups.length) this._maRender(groups, tabs);
       else this._maMsg(searching ? this._tf("m_no_results", { q }) : this._t("m_nothing_here"), false, head);
@@ -1284,10 +1314,39 @@ class NowPlayingDockCard extends HTMLElement {
     }
   }
 
+  /* ---- artist: songs instead of starting everything ---- */
+  _maArtist(item) {
+    const m = this._ma, view = this._$(".ma-view"), inside = !!this.shadowRoot.activeElement && view.contains(this.shadowRoot.activeElement);
+    if (m.shown) m.shown.top = view.scrollTop;
+    m.artist = item;
+    this._haptic("selection");
+    this._maShow();
+    view.scrollTop = 0;
+    if (inside) this._$(".ma-back").focus({ preventScroll: true });
+  }
+
+  _maBack() {
+    const m = this._ma, was = m.shown;
+    m.artist = null;
+    m.seq++; // the songs may still be on their way
+    this._$(".ma-search").classList.remove("busy");
+    this._haptic("selection");
+    if (!was) { this._maShow(); return; }
+    this._maRender(was.groups, was.head);
+    this._$(".ma-view").scrollTop = was.top;
+    this._updateMa();
+  }
+
+  _maArtistHead(x) {
+    return `<div class="ma-artist"><button class="icon-btn ma-back" aria-label="${esc(this._t("m_back"))}">${svg(ICONS.chevronLeft, 18)}</button>${this._maRow(x, null)}`
+      + `<button class="chip-play ma-shuffle" aria-label="${esc(this._t("m_shuffle"))}" title="${esc(this._t("m_shuffle"))}">${svg(ICONS.shuffle, 16)}</button></div>`;
+  }
+
   async _maLibrary(tab, entry) {
     const query = {
       playlists: { media_type: "playlist", order_by: "last_played_desc", limit: 20 },
       favorites: { media_type: "track", favorite: true, order_by: "timestamp_added_desc", limit: 20 },
+      radio: { media_type: "radio", order_by: "last_played_desc", limit: 20 },
       recent: { media_type: "track", order_by: "last_played_desc", limit: 10 },
     }[tab];
     const items = (await this._maAsk("get_library", Object.assign({ config_entry_id: entry }, query))).items || [];
@@ -1313,8 +1372,14 @@ class NowPlayingDockCard extends HTMLElement {
   }
 
   /* ---- drawing (only when results change, never on a plain state update) ---- */
+  /* chosen quick access lists in the chosen order */
+  _maLists() {
+    if (this._config.ma_quick === false) return [];
+    return [].concat(this._config.ma_tabs || []).filter((k, i, a) => ["playlists", "favorites", "recent", "radio"].includes(k) && a.indexOf(k) === i);
+  }
+
   _maTabs() {
-    return `<div class="ma-tabs">${["playlists", "favorites", "recent"].map((k) =>
+    return `<div class="ma-tabs">${this._maLists().map((k) =>
       `<button class="${this._ma.tab === k ? "on" : ""}" data-tab="${k}">${esc(this._t(`m_${k}`))}</button>`).join("")}${this._maChoices().length > 1 ? this._maTargetLabel() : ""}</div>`;
   }
 
@@ -1354,7 +1419,7 @@ class NowPlayingDockCard extends HTMLElement {
       if (m.items.length && await this._maEntry(before) === await this._maEntry(id)) return;
     } catch (e) { /* ask again below */ }
     if (m.target !== id) return;
-    m.done = null; this._maLibs = {};
+    m.shown = null; m.done = null; this._maLibs = {};
     this._maShow();
   }
 
@@ -1366,6 +1431,7 @@ class NowPlayingDockCard extends HTMLElement {
   _maRender(groups, top = "") {
     const m = this._ma;
     m.items = []; m.open = -1;
+    if (!m.artist) m.shown = { groups, head: top, top: 0 };
     this._$(".ma-view").innerHTML = top + groups.map(([label, items], g) =>
       (!label ? "" : g ? `<div class="players-head"><span>${esc(label)}</span></div>` : this._maHead(label))
       + `<div class="ma-list">${items.map((x) => this._maRow(x, m.items.push(x) - 1)).join("")}</div>`).join("");
@@ -1404,7 +1470,7 @@ class NowPlayingDockCard extends HTMLElement {
     const old = view.querySelector(".ma-acts");
     if (old) old.remove();
     m.open = i;
-    view.querySelectorAll(".chip").forEach((c) => c.querySelector(".ma-more").classList.toggle("on", Number(c.dataset.i) === i));
+    view.querySelectorAll(".chip[data-i]").forEach((c) => c.querySelector(".ma-more").classList.toggle("on", Number(c.dataset.i) === i));
     if (i < 0) return;
     const acts = [["next", "m_play_next"], ["add", "m_add_queue"]];
     if (m.items[i].media_type !== "radio") acts.push(["radio", "m_start_radio"]);
@@ -1420,7 +1486,7 @@ class NowPlayingDockCard extends HTMLElement {
   _maMark() {
     const m = this._ma;
     this._$(".ma-view").querySelectorAll(".chip").forEach((c) => {
-      const x = m.items[Number(c.dataset.i)];
+      const x = c.dataset.i ? m.items[Number(c.dataset.i)] : m.artist;
       if (!x) return;
       const starting = !!m.load && m.load.uri === x.uri;
       c.classList.toggle("active", starting);
@@ -1444,14 +1510,18 @@ class NowPlayingDockCard extends HTMLElement {
     const m = this._ma, target = this._maTarget();
     if (!target) return;
     if (!this._maReady(target)) { this._maNote(item.uri, "m_start_error"); return; }
-    const starts = how === "now" || how === "radio";
+    const starts = how === "now" || how === "radio" || how === "shuffle";
     if (starts && m.load && m.load.uri === item.uri && m.load.target === target) return; // already starting, ignore impatient taps
     const data = { media_id: item.uri, media_type: item.media_type, enqueue: starts ? (how === "now" && item.media_type === "track" ? "play" : "replace") : how };
     if (how === "radio") data.radio_mode = true;
+    const play = ((this._hass.services || {}).music_assistant || {}).play_media;
+    const canShuffle = !!play && !!play.fields && "shuffle" in play.fields; // missing in older Home Assistant versions
+    if (how === "shuffle" && canShuffle) data.shuffle = true;
     this._haptic();
     let load = null;
     if (starts) { load = this._maLoading(target, item.uri, cleanText(item.name)); this._maRecent(item); }
     try {
+      if (how === "shuffle" && !canShuffle) await this._hass.callService("media_player", "shuffle_set", { shuffle: true }, { entity_id: target }, false);
       await this._hass.callService("music_assistant", "play_media", data, { entity_id: target }, false);
       if (!starts) { this._maNote(item.uri, "m_added"); this._maRefresh(800); }
     } catch (e) {
@@ -1577,7 +1647,7 @@ class NowPlayingDockCard extends HTMLElement {
   /* cheap, runs with every state update: only toggles, never touches the input or the results */
   _updateMa() {
     const m = this._ma, panel = this._$(".panel"), target = this._maTarget();
-    const search = this._maCan("search"), track = this._maTrack();
+    const search = this._maSearchable(), track = this._maTrack();
     const fav = track && this._maFavButton(), queue = track && this._maCan("queue");
     const show = (sel, v) => { this._$(sel).style.display = v ? "" : "none"; };
     if (!track) m.queueOpen = false;
@@ -1934,6 +2004,11 @@ NowPlayingDockCard.styles = `
     content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border-radius: 50%; z-index: 2;
     border: 2px solid rgba(var(--mp-fg-rgb),.25); border-top-color: var(--mp-accent); animation: mpSpin .9s linear infinite;
   }
+  .ma-artist { display: flex; align-items: center; gap: 2px; margin-bottom: 8px; }
+  .ma-artist .chip { flex: 1; min-width: 0; padding: 5px 4px; cursor: default; }
+  .ma-artist .chip:not(.active):hover { background: none; }
+  .ma-artist .chip-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ma-shuffle:hover svg { fill: var(--mp-accent); }
   .ma-more { color: rgba(var(--mp-fg-rgb),.45); }
   .ma-tabs, .ma-acts { display: flex; flex-wrap: wrap; gap: 6px; }
   .ma-tabs { margin-bottom: 8px; }
@@ -2024,7 +2099,8 @@ const EDITOR_LABELS = {
     ma_icon_color: "Farbe des Icons",
     ma_search: "Suche im Panel",
     ma_search_button: "Lupe in der Pille",
-    ma_quick: "Schnellzugriff (Playlists, Favoriten, Zuletzt)",
+    ma_quick: "Schnellzugriff bei leerem Suchfeld",
+    ma_tabs: "Listen im Schnellzugriff",
     ma_queue: "Warteschlange",
   },
   en: {
@@ -2081,7 +2157,8 @@ const EDITOR_LABELS = {
     ma_icon_color: "Icon color",
     ma_search: "Search in the panel",
     ma_search_button: "Search button in the pill",
-    ma_quick: "Quick access (playlists, favorites, recent)",
+    ma_quick: "Quick access while the search field is empty",
+    ma_tabs: "Quick access lists",
     ma_queue: "Queue",
   },
 };
@@ -2213,6 +2290,9 @@ class NowPlayingDockCardEditor extends HTMLElement {
           { name: "ma_search", selector: { boolean: {} } },
           { name: "ma_search_button", selector: { boolean: {} } },
           { name: "ma_quick", selector: { boolean: {} } },
+          { name: "ma_tabs", selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: opt(de
+            ? [["playlists", "Playlists"], ["favorites", "Favoriten"], ["recent", "Zuletzt"], ["radio", "Radio"]]
+            : [["playlists", "Playlists"], ["favorites", "Favorites"], ["recent", "Recent"], ["radio", "Radio"]]) } } },
           { name: "ma_queue", selector: { boolean: {} } },
         ],
       },
@@ -2231,6 +2311,7 @@ class NowPlayingDockCardEditor extends HTMLElement {
         if (s.name === "accent_color") return de ? "auto = Farbe vom Cover, theme = Primärfarbe deines Themes" : "auto = from the cover, theme = your theme's primary color";
         if (s.name === "background") return de ? "„Wie mein Theme“ übernimmt Farben, Rundung, Rahmen und Schatten deines Themes" : "Theme uses your theme's colors, radius, border and shadow";
         if (s.name === "ma_players") return de ? "Leer = alle Music-Assistant-Lautsprecher der Karte" : "Empty = all Music Assistant speakers of the card";
+        if (s.name === "ma_tabs") return de ? "Hinzufügen, entfernen und in die gewünschte Reihenfolge ziehen" : "Add, remove and drag them into the order you like";
         if (s.name === "ma_icon_color") return de ? "Leer = wie bisher, theme = Primärfarbe, oder CSS-Farbe wie #ff8a5c" : "Empty = default, theme = primary color, or a CSS color like #ff8a5c";
         if (s.name === "ma_default_player") return de ? "Hier spielt die Suche, wenn gerade nichts läuft. Die Karte bleibt dann als kleine Blase mit Lupe sichtbar, statt zu verschwinden." : "The search plays here when nothing is on. The dock then stays visible as a small search bubble instead of hiding.";
         return undefined;
@@ -2240,6 +2321,7 @@ class NowPlayingDockCardEditor extends HTMLElement {
         const cfg = Object.assign({}, ev.detail.value);
         Object.keys(cfg).forEach((k) => {
           if (k !== "type" && k !== "entities" && MPC_DEFAULTS[k] === cfg[k]) delete cfg[k];
+          if (k === "ma_tabs" && String(cfg[k]) === String(MPC_DEFAULTS[k])) delete cfg[k];
           if (k === "ma_players" && !(cfg[k] || []).length) delete cfg[k];
           if (cfg[k] === "" || cfg[k] === undefined || cfg[k] === null) delete cfg[k];
         });

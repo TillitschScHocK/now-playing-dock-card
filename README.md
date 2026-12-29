@@ -90,8 +90,8 @@ Tap the dock to open:
 
 If a speaker comes from the [Music Assistant](https://www.home-assistant.io/integrations/music_assistant/) integration, the panel gets one extra row. Without Music Assistant nothing changes.
 
-- **Search** as you type: tracks, playlists, albums, artists and radio stations. Tap a result to play it. The three dots offer **Play next**, **Add to queue** and **Start radio** (similar music).
-- **Quick access** while the search field is empty: your playlists, favorites and recently played music
+- **Search** as you type: tracks, playlists, albums, artists and radio stations. Tap a result to play it. An artist opens a page with their songs and a shuffle button. The three dots offer **Play next**, **Add to queue** and **Start radio** (similar music).
+- **Quick access** while the search field is empty: your playlists, favorites and recently played music, plus radio stations if you like. You choose the lists and their order
 - **Queue**: the next tracks (view only)
 - **Heart**: add the current track to your favorites. Home Assistant can only add, so remove favorites in Music Assistant.
 - **Move the music**: the arrow next to another Music Assistant speaker continues the music there
@@ -106,9 +106,18 @@ names:
 ma_default_player: media_player.kitchen_ma
 ```
 
-**Search when nothing plays:** normally the dock hides when nothing is on. With `ma_default_player` it stays as a small bubble with a search icon instead (with `show_when: active`). The search field always shows where the music will play.
+**Search when nothing plays:** normally the dock hides when nothing is on. With `ma_default_player` it stays as a small bubble with a search icon instead (with `show_when: active`). The search field always shows where the music will play. If the dock shows a speaker that doesn't belong to Music Assistant, the search is hidden.
 
 **Several speakers:** add as many Music Assistant speakers as you like. In the search, tap the speaker name to play somewhere else. With `ma_players` you limit the search and the other extras to certain speakers; all others stay normal speakers in the dock.
+
+**Your own quick access:** choose the lists and their order, in the editor or in YAML:
+
+```yaml
+ma_tabs:
+  - radio
+  - playlists
+  - favorites
+```
 
 **Your own icon:** replace the magnifier with any icon and color.
 
@@ -278,7 +287,7 @@ While you edit the dashboard, a floating dock is shown as a normal card, so you 
 | `start_collapsed` | `false` | Start collapsed |
 | `remember_state` | `true` | Remember collapsed or expanded per device |
 | `auto_collapse` | `0` | Collapse after N seconds without interaction (`0` = off) |
-| `collapse_on_pause` | `false` | Collapse on pause, expand on play |
+| `collapse_on_pause` | `false` | Collapse on pause, expand on play. An open panel stays open, the dock collapses once you close it |
 | `show_collapse_button` | `true` | Show the small arrow |
 | `swipe` | `true` | Swipe towards the edge to collapse, away from it to expand |
 
@@ -335,12 +344,13 @@ While you edit the dashboard, a floating dock is shown as a normal card, so you 
 |---|---|---|
 | `music_assistant` | `auto` | `auto` (detects Music Assistant speakers) or `off` |
 | `ma_players` | all | Only these Music Assistant speakers get the search, queue, heart and moving music. They are followed even if they are not in `entities` |
-| `ma_default_player` | – | Speaker for the search when no Music Assistant speaker is active. Also keeps the dock visible as a search bubble when nothing plays. It is followed even if it is not in `entities` |
+| `ma_default_player` | – | Speaker for the search when nothing plays. Also keeps the dock visible as a search bubble when nothing plays. It is followed even if it is not in `entities` |
 | `ma_icon` | magnifier | Icon for the search bubble and the search button in the pill, e.g. `mdi:music` |
 | `ma_icon_color` | – | Color of that icon: `theme` (theme primary color) or any CSS color |
 | `ma_search` | `true` | Search field in the panel |
 | `ma_search_button` | `true` | Small search button in the pill (not shown together with `show_prev_next`) |
-| `ma_quick` | `true` | Playlists, favorites and recent music while the search field is empty |
+| `ma_quick` | `true` | Quick access lists while the search field is empty |
+| `ma_tabs` | `[playlists, favorites, recent]` | Which quick access lists are shown, in this order: `playlists` `favorites` `recent` `radio` |
 | `ma_queue` | `true` | Queue button in the panel |
 
 </details>
