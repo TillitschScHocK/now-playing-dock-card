@@ -24,6 +24,7 @@
 - 🫧 **Folds out of the way.** Swipe it, tap the arrow or let it auto-collapse. It turns into a small bubble at the screen edge with a progress ring around the cover.
 - 🎨 **Matches your cover art.** The accent color comes from the album cover. Or use your theme's colors.
 - 🎚️ **Quick panel.** One tap opens seeking, volume, shuffle and repeat, plus all your speakers with their own play/pause.
+- 🔎 **Music Assistant built in.** Search your music, start playlists and see what's up next, right in the dock.
 - 🪶 **Lightweight.** A single JS file. No `card-mod`, no `button-card`, no helper sensors, no templates.
 - 🛠️ **Fully configurable in the UI.** Every option is in the visual editor.
 
@@ -78,6 +79,49 @@ Tap the dock to open:
 - **volume** and mute, **shuffle** and **repeat** (only shown if the speaker supports them)
 - **all your speakers** with their state and what they play. Tap one to pin it, or use its play/pause button.
 - **Pause all**
+
+---
+
+## 🔎 Music Assistant
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/TillitschScHocK/now-playing-dock-card/main/docs/images/music_assistant.png" alt="Music Assistant: quick access, search and queue" width="100%">
+</p>
+
+If a speaker comes from the [Music Assistant](https://www.home-assistant.io/integrations/music_assistant/) integration, the panel gets one extra row. Without Music Assistant nothing changes.
+
+- **Search** as you type: tracks, playlists, albums, artists and radio stations. Tap a result to play it. The three dots offer **Play next**, **Add to queue** and **Start radio** (similar music).
+- **Quick access** while the search field is empty: your playlists, favorites and recently played music
+- **Queue**: the next tracks (view only)
+- **Heart**: add the current track to your favorites. Home Assistant can only add, so remove favorites in Music Assistant.
+- **Move the music**: the arrow next to another Music Assistant speaker continues the music there
+
+```yaml
+type: custom:now-playing-dock-card
+entities:
+  - media_player.kitchen_ma
+  - media_player.office_ma
+names:
+  media_player.kitchen_ma: Kitchen
+ma_default_player: media_player.kitchen_ma
+```
+
+**Search when nothing plays:** normally the dock hides when nothing is on. With `ma_default_player` it stays as a small bubble with a search icon instead (with `show_when: active`). The search field always shows where the music will play.
+
+**Several speakers:** add as many Music Assistant speakers as you like. In the search, tap the speaker name to play somewhere else. With `ma_players` you limit the search and the other extras to certain speakers; all others stay normal speakers in the dock.
+
+**Your own icon:** replace the magnifier with any icon and color.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/TillitschScHocK/now-playing-dock-card/main/docs/images/music_assistant_icon.png" alt="Search button with a custom icon" width="80%">
+</p>
+
+```yaml
+ma_icon: mdi:music-box-multiple
+ma_icon_color: "#ff8a5c"
+```
+
+---
 
 ## 📜 Long titles? No problem
 
@@ -284,6 +328,23 @@ While you edit the dashboard, a floating dock is shown as a normal card, so you 
 
 </details>
 
+<details>
+<summary><b>Music Assistant</b></summary>
+
+| Option | Default | Description |
+|---|---|---|
+| `music_assistant` | `auto` | `auto` (detects Music Assistant speakers) or `off` |
+| `ma_players` | all | Only these Music Assistant speakers get the search, queue, heart and moving music. They are followed even if they are not in `entities` |
+| `ma_default_player` | – | Speaker for the search when no Music Assistant speaker is active. Also keeps the dock visible as a search bubble when nothing plays. It is followed even if it is not in `entities` |
+| `ma_icon` | magnifier | Icon for the search bubble and the search button in the pill, e.g. `mdi:music` |
+| `ma_icon_color` | – | Color of that icon: `theme` (theme primary color) or any CSS color |
+| `ma_search` | `true` | Search field in the panel |
+| `ma_search_button` | `true` | Small search button in the pill (not shown together with `show_prev_next`) |
+| `ma_quick` | `true` | Playlists, favorites and recent music while the search field is empty |
+| `ma_queue` | `true` | Queue button in the panel |
+
+</details>
+
 ---
 
 ## 🌍 Languages
@@ -293,6 +354,8 @@ The card follows the language of the logged-in Home Assistant user: English, Ger
 ## 💡 Good to know
 
 - **Which speaker is shown?** A playing speaker first, then a paused one, then an idle one that still has media. The dock stays on the last active speaker, so it doesn't jump around. You can pin a speaker in the quick panel.
+- **Recently played** lists tracks from your Music Assistant library, plus what you started from this card on this device.
+- **Covers missing away from home?** Covers that Music Assistant serves over plain `http://` are blocked by browsers on an `https://` page. The card then shows a note icon.
 - **Speaker groups** work too: just add the group's media player.
 - **Accessibility:** if your device has "reduce motion" turned on, the animations are turned off.
 
